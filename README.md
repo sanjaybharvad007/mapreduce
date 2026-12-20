@@ -210,3 +210,61 @@ and TypeScript to 2.5, while Rust keeps 13.7.
 
 A job with 32 map tasks, 4 partitions and a combiner starts 164 processes. At 49 ms each that is 8
 seconds of processor time before a single word is counted.
+
+### 7. PageRank works, and is about 550 times slower than NumPy at this size
+
+![PageRank convergence](results/figures/pagerank.png)
+
+A graph of 20,000 pages and 180,529 links, 1,046 of them dangling pages, 20 steps of the power
+iteration as 21 chained jobs. The largest difference from the NumPy result was 1.7e-16.
+
+| Implementation | Time for 20 steps |
+|---|---|
+| MapReduce, map and reduce in Python | 15.6 s |
+| MapReduce, map and reduce in Rust | 11.1 s |
+| NumPy, one process | 0.020 s |
+
+Every step sends 221,575 records through the shuffle to move 180,529 numbers, because the link lists
+travel along. This is not a defect of the implementation. MapReduce is for data that does not fit on
+one machine, and a graph that fits in memory is the wrong test of it; the measurement is here so that
+nobody reads the PageRank demo as a performance claim.
+
+### 8. Workers beyond the number of cores add nothing
+
+![Workers](results/figures/scaling.png)
+
+One worker 4.03 s, two 2.05 s, and then 2.09, 1.96 and 2.06 s for three, four and six. Two cores do
+two things at once.
+
+## What did not work
+
+- **The combiner as a speed-up.** Expected to be a clear win; on one machine it is not (finding 4).
+- **The first PageRank design** needed two jobs per step to handle dangling pages. Postponing the
+  correction to the next map step made it one (`docs/pagerank.md`).
+- **Retrying forever.** The first coordinator put a failed task back in the queue unconditionally, so a
+  bug in a map command hung the job. A task now fails the job after four failures of its command,
+  while failures caused by a lost worker are not counted.
+- **Kill tests that hit nothing.** The sort job finished in under 0.1 s, before the first scheduled
+  `kill -9`, so the first version of experiment 1 reported twelve "survived" runs in which nobody had
+  died. Tasks are now padded to 60 ms in that mode and every row of the table has real deaths.
+- **Tests that kill a worker at a fixed time.** They passed or failed depending on how fast the machine
+  was that second. The harness now kills a worker when a chosen event appears in the log (its first
+  accepted map task), and the tests passed 11 times in a row.
+- **Sorting by key alone.** It made the inverted index's output depend on which map task finished
+  first. Values are sorted too.
+
+## Limitations
+
+- **One machine.** No real network, no real disks failing, no partitions between coordinator and
+  workers. A worker that is alive but unreachable is treated like a dead one, and that path was
+  exercised only through the unit tests with a fake clock.
+- **The coordinator is a single point of failure**, as in the paper.
+- **No distributed file system and no data locality.**
+- **Process start per task** makes small tasks expensive (finding 6).
+- **Map output is held in memory** before it is written; only the reduce side streams.
+- **Timings are from a shared two-core machine.** Medians of three to five runs; differences of a few
+  percent mean nothing.
+- **Small data.** The largest input is 15 MB. Nothing here says how the design behaves at the sizes
+  MapReduce was built for.
+- **Determinism is required of applications** and not enforced: a map command that uses the clock or
+  random numbers would break the byte-for-byte guarantee without the framework noticing.
