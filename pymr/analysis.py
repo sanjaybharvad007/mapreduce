@@ -29,3 +29,14 @@ def load(events: list[dict] | str | Path) -> duckdb.DuckDBPyConnection:
         con.register("frame", frame)
         con.execute("CREATE TABLE events AS SELECT * FROM frame")
     return con
+
+
+def run(events, name: str) -> pd.DataFrame:
+    return load(events).execute(queries()[name]).df()
+
+
+def wasted_fraction(events) -> float:
+    """The share of all attempt time that went into attempts whose result was not used."""
+    outcomes = run(events, "outcomes")
+    total = outcomes["millis"].sum()
+    return float(outcomes.loc[outcomes["outcome"] != "done", "millis"].sum() / total) if total else 0.0
