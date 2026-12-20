@@ -15,3 +15,18 @@ def check(job, **run_options):
     result = cluster.run(job, **run_options)
     assert reference.read_output(job["out_dir"], job["reducers"]) == expected
     return result
+
+
+def test_word_count(text_inputs, tmp_path):
+    result = check(jobs.word_count(text_inputs, tmp_path), workers=3)
+    s = result.summary
+    assert s["map_tasks"] == 6 and s["reduce_tasks"] == 4 and s["attempts"] == 10 and s["failed"] == 0
+    assert s["shuffle_records"] < s["map_records_emitted"], "the combiner should have merged repeated words"
+
+
+def test_combiner_changes_the_shuffle_but_not_the_answer(text_inputs, tmp_path):
+    without = check(jobs.word_count(text_inputs, tmp_path / "a", combine=False), workers=2)
+    with_ = check(jobs.word_count(text_inputs, tmp_path / "b", combine=True), workers=2)
+    assert without.summary["shuffle_records"] == without.summary["map_records_emitted"]
+    assert with_.summary["shuffle_records"] < 0.6 * without.summary["shuffle_records"]
+    assert reference.read_output(tmp_path / "a/out", 4) == reference.read_output(tmp_path / "b/out", 4)
