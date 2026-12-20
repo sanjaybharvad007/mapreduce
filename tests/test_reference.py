@@ -66,3 +66,27 @@ def test_grep_keeps_matching_lines_in_input_order(text_inputs, tmp_path):
     expected = [line for path in text_inputs for line in Path(path).read_text().splitlines() if re.search(r"\bkato\b|mira", line)]
     got = [line.split("\t", 1)[1] for line in reference.run(job)[0].decode().splitlines()]
     assert expected and got == expected
+
+
+def test_sort_concatenated_parts_are_the_sorted_input(sort_inputs, tmp_path):
+    inputs, records = sort_inputs
+    parts = reference.run(jobs.sort(inputs, tmp_path, reducers=4))
+    assert b"".join(parts).decode().splitlines() == sorted(records)
+    assert all(part for part in parts)
+
+
+def test_sampled_split_points_balance_skewed_keys(sort_inputs):
+    inputs, records = sort_inputs
+
+    def largest_share(points):
+        job = {"partitioner": "range", "split_points": points, "reducers": 4}
+        counts = collections.Counter(reference.partition(job, r.split("\t")[0].encode()) for r in records)
+        return max(counts.values()) / len(records)
+
+    assert largest_share(jobs.sample_split_points(inputs, 4, sample=1000)) < 0.30
+    assert largest_share(jobs.uniform_split_points(4)) > 0.60, "an even split of the alphabet is wrong for skewed keys"
+
+
+def test_split_points_ascend_and_count():
+    points = jobs.uniform_split_points(5)
+    assert len(points) == 4 and points == sorted(points)
