@@ -75,3 +75,25 @@ def pagerank_experiment(root):
     out["top_pages"] = [int(t) for t in top]
     print("numpy", out["numpy_seconds"], flush=True)
     return out
+
+
+def scaling(root):
+    text = data.write_splits(root / "text", data.text_lines(120000, seed=2, vocabulary_size=20000), 16)
+    rows = []
+    for workers in (1, 2, 3, 4, 6):
+        times = []
+        for _ in range(3):
+            result = cluster.run(jobs.word_count(text, root / "run", language="python"), workers=workers)
+            times.append(result.summary["millis"])
+        rows.append({"workers": workers, "median_ms": median(times), "min_ms": min(times), "max_ms": max(times)})
+        print(rows[-1], flush=True)
+    return rows
+
+
+def main():
+    root = scratch("apps")
+    save("apps", {"languages": languages(root), "pagerank": pagerank_experiment(root), "scaling": scaling(root)})
+
+
+if __name__ == "__main__":
+    main()
