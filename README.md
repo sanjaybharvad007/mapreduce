@@ -268,3 +268,56 @@ two things at once.
   MapReduce was built for.
 - **Determinism is required of applications** and not enforced: a map command that uses the clock or
   random numbers would break the byte-for-byte guarantee without the framework noticing.
+
+## What was not run
+
+- GitHub Actions (`.github/workflows/ci.yml`).
+- Anything on macOS, Windows or ARM. The Go, Rust, C++, Java and TypeScript code is portable in
+  principle; only Linux x86-64 was tried.
+- More than one machine.
+
+## Reproducing the results
+
+```bash
+make build
+make results        # about 15 minutes: all four experiment scripts, then the figures
+```
+
+Or one at a time, from `experiments/`: `exp_faults.py` (finding 1), `exp_recovery.py` (2, 3),
+`exp_shuffle.py` (4, 5), `exp_apps.py` (6, 7, 8), `make_figures.py`. Each writes a JSON file in
+`results/`. Outputs and correctness counts repeat exactly; timings will differ on another machine, and
+which worker dies when depends on scheduling, so attempt counts vary from run to run.
+
+## Repository layout
+
+```
+framework/mr/          coordinator, worker, records and merge, job description (Go) and their tests
+framework/cmd/         mrcoord and mrworker
+apps/python/           word count, inverted index, grep, PageRank
+apps/cpp|rust|java|typescript/   word count again; PageRank again in Rust
+pymr/reference.py      the job in one process: the definition of a correct output
+pymr/cluster.py        start a coordinator and workers, inject faults
+pymr/jobs.py           job descriptions, split-point sampling
+pymr/pagerank.py       the chain of jobs, and NumPy
+pymr/data.py           synthetic text, documents, sort records, web graphs
+pymr/analysis.py       DuckDB over the event log
+sql/events.sql         the queries
+experiments/           one script per group of findings, and the figures
+results/               JSON and PNG, as produced by the runs reported above
+docs/                  design, protocol, PageRank
+```
+
+## Testing
+
+| Suite | Tests | What it covers |
+|---|---|---|
+| `go test ./...` in `framework/` | 15 | scheduling with a hand-moved clock: phases, lost workers, heartbeats, local disk, backup tasks, repeated failure, timeouts; partitioning vectors; merge |
+| `tests/test_reference.py` | 15 | the reference against independent computations; split points; data generators; PageRank against NumPy and a dense solve |
+| `tests/test_cluster.py` | 20 | every application on a real cluster equals the reference, with crashes, kills, slow workers; five languages agree; event-log queries |
+
+## References
+
+- J. Dean and S. Ghemawat. MapReduce: Simplified Data Processing on Large Clusters. OSDI 2004.
+- L. Page, S. Brin, R. Motwani and T. Winograd. The PageRank Citation Ranking: Bringing Order to the Web. 1999.
+- M. Zaharia et al. Improving MapReduce Performance in Heterogeneous Environments. OSDI 2008.
+- MIT 6.5840 (formerly 6.824) Distributed Systems, Lab 1, whose shape this follows. No code from it is used.
