@@ -67,3 +67,12 @@ def partitioner(root):
         out["sample_size"].append({"sample": sample, "median_largest_share": median(shares), "worst_largest_share": max(shares), "ideal_share": 1 / reducers})
         print(out["sample_size"][-1], flush=True)
     return out
+
+
+def main():
+    root = scratch("shuffle")
+    save("shuffle", {"combiner": combiner(root), "partitioner": partitioner(root)})
+
+
+if __name__ == "__main__":
+    main()
