@@ -113,3 +113,44 @@ compared with it byte for byte.
 
 **Fault injection.** Workers can be told to die at each of six checkpoints in a task with a given
 probability, to stall, or to be slow; the test harness can also `kill -9` them at chosen moments.
+
+## Findings
+
+### 1. No failure changed a single byte of output
+
+Five applications, each run with no faults, with workers dying at random checkpoints (probability 0.04
+at each), and with two workers killed by `kill -9` at varying moments.
+
+| Application | Runs | Identical to reference | Workers that died |
+|---|---|---|---|
+| word count with combiner | 27 | 27 | 56 |
+| inverted index | 27 | 27 | 57 |
+| sort with range partitioner | 27 | 27 | 66 |
+| grep | 27 | 27 | 53 |
+| PageRank, 4 chained jobs | 6 | 6 | 44 |
+| word count at five crash rates (below) | 25 | 25 | not in the total |
+
+For PageRank "identical" means the ranks are equal as floating-point numbers, not close: the order of
+every sum is fixed by the sort (`docs/pagerank.md`).
+
+Failures cost time, and the cost is far from linear:
+
+![Job time against crash probability](results/figures/crash_cost.png)
+
+At a crash probability of 0.05 the median job took 2.2 s instead of 0.68 s and needed 28 attempts for
+16 tasks. At 0.10 it took 20 s and 204 attempts, and 77% of all attempt time went into attempts whose
+result was never used. Two things compound: with six checkpoints a task attempt survives with
+probability 0.9^6 = 53%, and every worker that dies takes its finished map output with it, so earlier
+work is redone as well. Each death also costs the 0.6 s it takes to notice.
+
+### 2. With local disks, a late failure is more expensive than an early one
+
+One of three workers is killed and not replaced.
+
+![Map tasks re-executed after a worker is lost](results/figures/worker_loss.png)
+
+Killed 15% of the way through, the lost worker had finished one map task that had to run again; killed
+at 85%, six of the 18. With shared storage for intermediate files the number is zero at every point.
+Job time rose from 1.95 s undisturbed to between 2.6 and 3.1 s with local disks, against 2.1 to 2.6 s
+with shared storage; running the whole job on two workers from the start took 2.5 s. The output was
+identical in all 30 runs.
