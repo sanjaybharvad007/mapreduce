@@ -92,3 +92,18 @@ def test_backup_tasks_route_around_a_slow_worker(text_inputs, tmp_path):
     without = check(jobs.word_count(text_inputs, tmp_path / "b", backup=False), workers=3, faults=slow)
     assert with_backup.summary["backups_won"] >= 1
     assert with_backup.summary["millis"] < 0.7 * without.summary["millis"]
+
+
+def test_a_failing_command_fails_the_job_instead_of_retrying_forever(text_inputs, tmp_path):
+    job = jobs.base("broken", text_inputs, tmp_path, 2, map=["false"], reduce=["cat"])
+    with pytest.raises(cluster.JobFailed, match="failed 4 times"):
+        cluster.run(job, workers=2, limit=20)
+
+
+def test_pagerank_on_the_cluster_with_crashes_equals_the_reference(tmp_path):
+    graph = data.web_graph(250, seed=6)
+    inputs = pagerank.write_graph(tmp_path / "graph", graph, 3)
+    expected, _ = pagerank.run(inputs, tmp_path / "ref", len(graph), 2, reducers=3, on_cluster=False)
+    ranks, history = pagerank.run(inputs, tmp_path / "run", len(graph), 2, reducers=3, workers=3, faults=cluster.Faults(crash=0.03, seed=2))
+    assert ranks == expected, "not close: equal, because the order of every floating-point sum is fixed"
+    assert all(h["summary"]["done"] for h in history)
