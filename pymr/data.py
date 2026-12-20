@@ -13,3 +13,18 @@ def vocabulary(size: int, rng: np.random.Generator) -> list[str]:
     while len(words) < size:
         words.add("".join(rng.choice(SYLLABLES, rng.integers(1, 5))))
     return sorted(words)
+
+
+def text_lines(lines: int, seed: int = 0, vocabulary_size: int = 5000, zipf: float = 1.1, words_per_line: int = 12) -> list[str]:
+    """Lines of words whose frequencies follow a Zipf law, as in natural text: a few words very often, most rarely."""
+    rng = np.random.default_rng(seed)
+    words = np.array(vocabulary(vocabulary_size, rng))
+    weights = 1.0 / np.arange(1, vocabulary_size + 1) ** zipf
+    picks = rng.choice(vocabulary_size, size=(lines, words_per_line), p=weights / weights.sum())
+    punctuation = np.array([" ", " ", " ", ", ", ". ", "; ", " - "])
+    out = []
+    for row in picks:
+        marks = punctuation[rng.integers(0, len(punctuation), len(row))]
+        line = "".join(w.capitalize() if rng.random() < 0.1 else w for pair in zip(words[row], marks) for w in pair)
+        out.append(line.strip())
+    return out
