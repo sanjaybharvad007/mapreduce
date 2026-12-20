@@ -1,0 +1,23 @@
+"""Job descriptions: the commands of every application, in every language it is written in."""
+from __future__ import annotations
+
+import random
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+APPS = ROOT / "apps"
+BUILD = ROOT / "build"
+
+WORD_COUNT = {      # language -> (map command, reduce command)
+    "python": ([str(APPS / "python/wc_map.py")], [str(APPS / "python/wc_reduce.py")]),
+    "cpp": ([str(BUILD / "wc_map_cpp")], [str(BUILD / "wc_reduce_cpp")]),
+    "rust": ([str(BUILD / "wc_map_rust")], [str(BUILD / "wc_reduce_rust")]),
+    "java": (["java", "-Xshare:auto", "-XX:TieredStopAtLevel=1", "-cp", str(BUILD / "java"), "WcMap"],
+             ["java", "-Xshare:auto", "-XX:TieredStopAtLevel=1", "-cp", str(BUILD / "java"), "WcReduce"]),
+    "typescript": (["node", str(APPS / "typescript/wc_map.ts")], ["node", str(APPS / "typescript/wc_reduce.ts")]),
+}
+
+PAGERANK = {
+    "python": ([str(APPS / "python/pr_map.py")], [str(APPS / "python/pr_reduce.py")]),
+    "rust": ([str(BUILD / "pr_map_rust")], [str(BUILD / "pr_reduce_rust")]),
+}
