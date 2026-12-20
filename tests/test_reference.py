@@ -121,3 +121,21 @@ def test_numpy_pagerank_sums_to_one_and_matches_a_dense_solve():
             matrix[:, source] = 1 / n
     exact = np.linalg.solve(np.eye(n) - d * matrix, np.full(n, (1 - d) / n))
     assert np.abs(rank - exact).max() < 1e-12
+
+
+@pytest.mark.parametrize("iterations", [1, 4])
+def test_pagerank_jobs_match_numpy(tmp_path, iterations):
+    graph = data.web_graph(300, seed=4)
+    inputs = pagerank.write_graph(tmp_path / "graph", graph, 3)
+    ranks, history = pagerank.run(inputs, tmp_path / "pr", len(graph), iterations, reducers=3, on_cluster=False)
+    expected = pagerank.numpy_pagerank(graph, iterations)
+    mine = np.array([ranks[f"n{i:07d}"] for i in range(len(graph))])
+    assert np.abs(mine - expected).max() < 1e-15
+    assert len(history) == iterations + 1 and abs(mine.sum() - 1) < 1e-12
+
+
+def test_pagerank_stops_at_the_tolerance(tmp_path):
+    graph = data.web_graph(200, seed=5)
+    inputs = pagerank.write_graph(tmp_path / "graph", graph, 2)
+    _, history = pagerank.run(inputs, tmp_path / "pr", len(graph), 50, reducers=2, on_cluster=False, tolerance=1e-3)
+    assert len(history) < 30 and history[-1]["l1_change"] < 1e-3 <= history[-2]["l1_change"]
