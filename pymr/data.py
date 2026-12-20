@@ -28,3 +28,23 @@ def text_lines(lines: int, seed: int = 0, vocabulary_size: int = 5000, zipf: flo
         line = "".join(w.capitalize() if rng.random() < 0.1 else w for pair in zip(words[row], marks) for w in pair)
         out.append(line.strip())
     return out
+
+
+def write_splits(directory: Path | str, lines: list[str], splits: int, prefix: str = "split") -> list[str]:
+    """Write the lines into `splits` files of about equal size; returns their paths. One map task per file."""
+    directory = Path(directory)
+    directory.mkdir(parents=True, exist_ok=True)
+    paths = []
+    per = -(-len(lines) // splits)
+    for i in range(splits):
+        path = directory / f"{prefix}-{i:04d}.txt"
+        chunk = lines[i * per:(i + 1) * per]
+        path.write_text("".join(line + "\n" for line in chunk))
+        paths.append(str(path))
+    return paths
+
+
+def documents(count: int, seed: int = 0, lines_per_document: int = 4) -> list[str]:
+    """`document<TAB>text` lines for the inverted index."""
+    lines = text_lines(count * lines_per_document, seed, vocabulary_size=2000)
+    return [f"doc{d:05d}\t" + " ".join(lines[d * lines_per_document:(d + 1) * lines_per_document]) for d in range(count)]
