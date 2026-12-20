@@ -1,0 +1,190 @@
+{
+ "kill": {
+  "baseline_ms": 1946,
+  "tasks": 24,
+  "map_tasks": 18,
+  "rows": [
+   {
+    "storage": "local disks",
+    "killed_at_fraction": 0.15,
+    "median_ms": 2570,
+    "median_map_outputs_redone": 1,
+    "median_attempts": 26,
+    "identical": 3,
+    "runs": 3
+   },
+   {
+    "storage": "local disks",
+    "killed_at_fraction": 0.35,
+    "median_ms": 2629,
+    "median_map_outputs_redone": 2,
+    "median_attempts": 27,
+    "identical": 3,
+    "runs": 3
+   },
+   {
+    "storage": "local disks",
+    "killed_at_fraction": 0.55,
+    "median_ms": 2770,
+    "median_map_outputs_redone": 4,
+    "median_attempts": 29,
+    "identical": 3,
+    "runs": 3
+   },
+   {
+    "storage": "local disks",
+    "killed_at_fraction": 0.7,
+    "median_ms": 3074,
+    "median_map_outputs_redone": 5,
+    "median_attempts": 30,
+    "identical": 3,
+    "runs": 3
+   },
+   {
+    "storage": "local disks",
+    "killed_at_fraction": 0.85,
+    "median_ms": 3097,
+    "median_map_outputs_redone": 6,
+    "median_attempts": 31,
+    "identical": 3,
+    "runs": 3
+   },
+   {
+    "storage": "shared storage",
+    "killed_at_fraction": 0.15,
+    "median_ms": 2521,
+    "median_map_outputs_redone": 0,
+    "median_attempts": 25,
+    "identical": 3,
+    "runs": 3
+   },
+   {
+    "storage": "shared storage",
+    "killed_at_fraction": 0.35,
+    "median_ms": 2309,
+    "median_map_outputs_redone": 0,
+    "median_attempts": 25,
+    "identical": 3,
+    "runs": 3
+   },
+   {
+    "storage": "shared storage",
+    "killed_at_fraction": 0.55,
+    "median_ms": 2443,
+    "median_map_outputs_redone": 0,
+    "median_attempts": 25,
+    "identical": 3,
+    "runs": 3
+   },
+   {
+    "storage": "shared storage",
+    "killed_at_fraction": 0.7,
+    "median_ms": 2648,
+    "median_map_outputs_redone": 0,
+    "median_attempts": 25,
+    "identical": 3,
+    "runs": 3
+   },
+   {
+    "storage": "shared storage",
+    "killed_at_fraction": 0.85,
+    "median_ms": 2116,
+    "median_map_outputs_redone": 0,
+    "median_attempts": 24,
+    "identical": 3,
+    "runs": 3
+   }
+  ],
+  "two_workers_ms": 2530
+ },
+ "backup": [
+  {
+   "situation": "no slow worker",
+   "backup_tasks": false,
+   "median_ms": 1113,
+   "min_ms": 1058,
+   "max_ms": 1162,
+   "median_backups": 0,
+   "median_backups_won": 0,
+   "identical": 5,
+   "runs": 5
+  },
+  {
+   "situation": "no slow worker",
+   "backup_tasks": true,
+   "median_ms": 1108,
+   "min_ms": 1078,
+   "max_ms": 1138,
+   "median_backups": 0,
+   "median_backups_won": 0,
+   "identical": 5,
+   "runs": 5
+  },
+  {
+   "situation": "one worker 1.5 s slower per task",
+   "backup_tasks": false,
+   "median_ms": 3136,
+   "min_ms": 3134,
+   "max_ms": 3140,
+   "median_backups": 0,
+   "median_backups_won": 0,
+   "identical": 5,
+   "runs": 5
+  },
+  {
+   "situation": "one worker 1.5 s slower per task",
+   "backup_tasks": true,
+   "median_ms": 1091,
+   "min_ms": 1082,
+   "max_ms": 1122,
+   "median_backups": 1,
+   "median_backups_won": 1,
+   "identical": 5,
+   "runs": 5
+  },
+  {
+   "situation": "one worker 4 s slower per task",
+   "backup_tasks": false,
+   "median_ms": 8135,
+   "min_ms": 8130,
+   "max_ms": 8172,
+   "median_backups": 0,
+   "median_backups_won": 0,
+   "identical": 5,
+   "runs": 5
+  },
+  {
+   "situation": "one worker 4 s slower per task",
+   "backup_tasks": true,
+   "median_ms": 1266,
+   "min_ms": 1135,
+   "max_ms": 1645,
+   "median_backups": 1,
+   "median_backups_won": 1,
+   "identical": 5,
+   "runs": 5
+  },
+  {
+   "situation": "any task stalls 3 s with probability 0.1",
+   "backup_tasks": false,
+   "median_ms": 4032,
+   "min_ms": 3736,
+   "max_ms": 7342,
+   "median_backups": 0,
+   "median_backups_won": 0,
+   "identical": 5,
+   "runs": 5
+  },
+  {
+   "situation": "any task stalls 3 s with probability 0.1",
+   "backup_tasks": true,
+   "median_ms": 1435,
+   "min_ms": 1081,
+   "max_ms": 3951,
+   "median_backups": 1,
+   "median_backups_won": 1,
+   "identical": 5,
+   "runs": 5
+  }
+ ]
+}
