@@ -49,3 +49,12 @@ def run(job: dict) -> list[bytes]:
         data = b"".join(k + b"\t" + v + b"\n" for k, v in records)
         out.append(_run(job["reduce"], data, job, "reduce", task))
     return out
+
+
+def read_output(out_dir: Path | str, reducers: int) -> list[bytes | None]:
+    """The part files a cluster run wrote; None for one that is missing."""
+    out = []
+    for r in range(reducers):
+        path = Path(out_dir) / f"part-{r:05d}"
+        out.append(path.read_bytes() if path.exists() else None)
+    return out
