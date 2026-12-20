@@ -38,3 +38,31 @@ def test_each_part_is_sorted_by_key(text_inputs, tmp_path):
     for part in reference.run(jobs.word_count(text_inputs, tmp_path)):
         keys = [line.split(b"\t")[0] for line in part.splitlines()]
         assert keys == sorted(keys) and len(keys) == len(set(keys))
+
+
+def test_inverted_index_lists_every_document_once(document_inputs, tmp_path):
+    job = jobs.inverted_index(document_inputs, tmp_path, reducers=2)
+    documents = {}
+    for path in document_inputs:
+        for line in Path(path).read_text().splitlines():
+            name, text = line.split("\t")
+            documents[name] = collections.Counter(w.lower() for w in re.findall(r"[A-Za-z0-9]+", text))
+    seen = 0
+    for part in reference.run(job):
+        for line in part.decode().splitlines():
+            word, postings = line.split("\t")
+            pairs = [p.split(":") for p in postings.split(",")]
+            names = [name for name, _ in pairs]
+            assert names == sorted(set(names))
+            for name, count in pairs:
+                assert documents[name][word] == int(count)
+            assert len(names) == sum(1 for d in documents.values() if word in d)
+            seen += 1
+    assert seen == len(set().union(*documents.values()))
+
+
+def test_grep_keeps_matching_lines_in_input_order(text_inputs, tmp_path):
+    job = jobs.grep(text_inputs, tmp_path, pattern=r"\bkato\b|mira")
+    expected = [line for path in text_inputs for line in Path(path).read_text().splitlines() if re.search(r"\bkato\b|mira", line)]
+    got = [line.split("\t", 1)[1] for line in reference.run(job)[0].decode().splitlines()]
+    assert expected and got == expected
