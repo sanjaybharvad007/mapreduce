@@ -30,3 +30,20 @@ def base(name: str, inputs: list[str], scratch: Path | str, reducers: int, **opt
            "worker_timeout_ms": 600, "task_timeout_ms": 60000, "backup": False, "local_disk": True}
     job.update(options)
     return job
+
+
+def word_count(inputs, scratch, reducers=4, language="python", combine=True, **options) -> dict:
+    map_command, reduce_command = WORD_COUNT[language]
+    job = base(f"wordcount-{language}", inputs, scratch, reducers, map=map_command, reduce=reduce_command, **options)
+    if combine:
+        job["combine"] = reduce_command
+    return job
+
+
+def inverted_index(inputs, scratch, reducers=4, **options) -> dict:
+    return base("inverted-index", inputs, scratch, reducers, map=[str(APPS / "python/index_map.py")],
+                reduce=[str(APPS / "python/index_reduce.py")], **options)
+
+
+def grep(inputs, scratch, pattern: str, **options) -> dict:
+    return base("grep", inputs, scratch, 1, map=[str(APPS / "python/grep_map.py")], reduce=["cat"], env={"MR_PATTERN": pattern}, **options)
