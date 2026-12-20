@@ -90,3 +90,34 @@ def test_sampled_split_points_balance_skewed_keys(sort_inputs):
 def test_split_points_ascend_and_count():
     points = jobs.uniform_split_points(5)
     assert len(points) == 4 and points == sorted(points)
+
+
+def test_text_is_reproducible_and_zipfian():
+    a, b = data.text_lines(400, seed=5), data.text_lines(400, seed=5)
+    assert a == b and a != data.text_lines(400, seed=6)
+    counts = collections.Counter(w.lower() for line in a for w in re.findall(r"[a-z]+", line.lower()))
+    top = [c for _, c in counts.most_common(10)]
+    assert top[0] > 4 * top[-1], "the most common word should be several times more common than the tenth"
+
+
+def test_web_graph_has_dangling_pages_and_no_self_links():
+    graph = data.web_graph(500, seed=1)
+    assert len(graph) == 500
+    assert any(not targets for targets in graph.values())
+    assert all(node not in targets and targets == sorted(set(targets)) for node, targets in graph.items())
+    assert all(0 <= t < 500 for targets in graph.values() for t in targets)
+
+
+def test_numpy_pagerank_sums_to_one_and_matches_a_dense_solve():
+    graph = data.web_graph(120, seed=3)
+    n, d = len(graph), 0.85
+    rank = pagerank.numpy_pagerank(graph, 200, d)
+    assert abs(rank.sum() - 1) < 1e-12
+    matrix = np.zeros((n, n))
+    for source, targets in graph.items():
+        if targets:
+            matrix[targets, source] = 1 / len(targets)
+        else:
+            matrix[:, source] = 1 / n
+    exact = np.linalg.solve(np.eye(n) - d * matrix, np.full(n, (1 - d) / n))
+    assert np.abs(rank - exact).max() < 1e-12
