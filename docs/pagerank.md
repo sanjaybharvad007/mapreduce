@@ -26,3 +26,11 @@ One job per step, no second pass, and the first job is marked so that it starts 
 
 The link structure travels through every shuffle, which is the well-known waste of this formulation:
 finding 7 in the README puts a number on it.
+
+## Why the ranks are equal, not just close
+
+A reduce task adds floating-point numbers, and floating-point addition depends on order. Because the
+framework sorts values as well as keys, every run adds the same numbers in the same order whichever
+map task finished first, so a run with crashed workers gives the same bits as a run without. The
+comparison with NumPy is different: NumPy adds in another order, and the largest difference measured
+after 20 steps on 20,000 pages was 1.7e-16.
