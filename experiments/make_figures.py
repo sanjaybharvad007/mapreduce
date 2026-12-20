@@ -134,3 +134,59 @@ def partitioner():
     ax.set_title("How large a sample (skew 0.3)", loc="left", color=INK, fontsize=10.5)
     fig.tight_layout()
     finish(fig, "partitioner.png")
+
+
+def languages():
+    data = load("apps")["languages"]
+    order = ["rust", "cpp", "python", "typescript", "java"]
+    names = {"rust": "Rust", "cpp": "C++", "python": "Python", "typescript": "TypeScript\n(Node)", "java": "Java"}
+    fig, ax = plt.subplots(figsize=(6.6, 3.6))
+    for offset, splits, color in ((-0.2, 4, BLUE), (0.2, 32, ORANGE)):
+        values = [next(r for r in data["rows"] if r["language"] == lang and r["splits"] == splits)["megabytes_per_second"] for lang in order]
+        xs = [i + offset for i in range(len(order))]
+        ax.bar(xs, values, width=0.36, color=color, label=f"{splits} input splits ({'3.8' if splits == 4 else '0.48'} MB each)")
+        for x, v in zip(xs, values):
+            ax.text(x, v + 0.3, f"{v:.1f}", ha="center", color=INK, fontsize=8.5)
+    ax.set_xticks(range(len(order)), [names[lang] for lang in order])
+    ax.set_ylabel("megabytes of text per second")
+    ax.set_ylim(0, 23)
+    ax.grid(axis="x", visible=False)
+    ax.legend(loc="upper right")
+    ax.set_title("Word count of 15.3 MB in five languages, same output bytes", loc="left", color=INK, fontsize=10.5)
+    finish(fig, "languages.png")
+
+
+def pagerank():
+    data = load("apps")["pagerank"]
+    change = data["runs"][0]["l1_change"]
+    fig, ax = plt.subplots(figsize=(6.0, 3.5))
+    ax.plot(range(1, len(change) + 1), change, color=BLUE, lw=2, marker="o", ms=5)
+    ax.plot(range(1, len(change) + 1), [change[0] * 0.85 ** k for k in range(len(change))], color=MUTED, lw=1, ls="--")
+    ax.text(12.5, change[0] * 0.85 ** 10.2, "0.85 per step", color=MUTED, fontsize=8.5)
+    ax.set_yscale("log")
+    ax.set_xticks(range(2, len(change) + 1, 2))
+    ax.set_xlabel("power-iteration step (one MapReduce job each)")
+    ax.set_ylabel("L1 change of the rank vector")
+    ax.set_title(f"PageRank, {data['nodes']:,} pages and {data['edges']:,} links", loc="left", color=INK, fontsize=10.5)
+    finish(fig, "pagerank.png")
+
+
+def scaling():
+    rows = load("apps")["scaling"]
+    fig, ax = plt.subplots(figsize=(5.6, 3.4))
+    ax.bar(range(len(rows)), [r["median_ms"] / 1000 for r in rows], color=BLUE, width=0.55)
+    for i, r in enumerate(rows):
+        ax.plot([i, i], [r["min_ms"] / 1000, r["max_ms"] / 1000], color=INK, lw=1.2)
+        ax.text(i, r["max_ms"] / 1000 + 0.1, f"{r['median_ms'] / 1000:.2f}", ha="center", color=INK, fontsize=8.5)
+    ax.set_xticks(range(len(rows)), [str(r["workers"]) for r in rows])
+    ax.set_xlabel("worker processes (the machine has two cores)")
+    ax.set_ylabel("job time, seconds")
+    ax.set_ylim(0, 5)
+    ax.grid(axis="x", visible=False)
+    ax.set_title("Word count, 16 map tasks", loc="left", color=INK, fontsize=10.5)
+    finish(fig, "scaling.png")
+
+
+if __name__ == "__main__":
+    for draw in (crash_cost, worker_loss, backup_tasks, combiner, partitioner, languages, pagerank, scaling):
+        draw()
