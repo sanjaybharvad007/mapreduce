@@ -54,3 +54,16 @@ def test_sort(sort_inputs, tmp_path):
 
 def test_grep(text_inputs, tmp_path):
     check(jobs.grep(text_inputs, tmp_path, pattern="kato"), workers=2)
+
+
+@pytest.mark.parametrize("seed", [1, 2, 3])
+def test_crashing_workers_do_not_change_the_output(text_inputs, tmp_path, seed):
+    result = check(jobs.word_count(text_inputs, tmp_path), workers=3, faults=cluster.Faults(crash=0.04, seed=seed))
+    assert result.summary["done"]
+
+
+def test_crashes_actually_happen_at_this_rate(text_inputs, tmp_path):
+    lost = 0
+    for seed in range(4):
+        lost += check(jobs.inverted_index(text_inputs, tmp_path / str(seed)), workers=3, faults=cluster.Faults(crash=0.08, seed=seed)).workers_started - 3
+    assert lost > 0, "the test above would prove nothing if no worker ever crashed"
