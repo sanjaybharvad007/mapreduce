@@ -77,3 +77,18 @@ def run(graph_inputs: list[str], scratch: Path | str, nodes: int, iterations: in
         if tolerance is not None and change is not None and change < tolerance:
             break
     return ranks, history
+
+
+def numpy_pagerank(graph: dict[int, list[int]], iterations: int, damping: float = 0.85) -> np.ndarray:
+    """`iterations` steps of the power iteration from the uniform vector; dangling mass spread evenly."""
+    n = len(graph)
+    sources = np.array([s for s, targets in graph.items() for _ in targets], dtype=np.int64)
+    targets = np.array([t for ts in graph.values() for t in ts], dtype=np.int64)
+    degree = np.array([len(graph[i]) for i in range(n)], dtype=np.float64)
+    is_dangling = degree == 0
+    rank = np.full(n, 1.0 / n)
+    for _ in range(iterations):
+        share = np.divide(rank, degree, out=np.zeros(n), where=~is_dangling)
+        partial = np.bincount(targets, weights=share[sources], minlength=n)
+        rank = (1.0 - damping) / n + damping * (partial + rank[is_dangling].sum() / n)
+    return rank
