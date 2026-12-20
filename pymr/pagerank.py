@@ -1,0 +1,22 @@
+"""PageRank as a chain of MapReduce jobs, and the same iteration in NumPy (docs/pagerank.md)."""
+from __future__ import annotations
+
+from pathlib import Path
+
+import numpy as np
+
+from . import cluster, jobs, reference
+
+
+def write_graph(directory: Path | str, graph: dict[int, list[int]], splits: int) -> list[str]:
+    """The input of the first iteration: "node<TAB>0<TAB>targets" lines in `splits` files."""
+    directory = Path(directory)
+    directory.mkdir(parents=True, exist_ok=True)
+    lines = [f"n{node:07d}\t0\t{','.join(f'n{t:07d}' for t in targets)}\n" for node, targets in sorted(graph.items())]
+    paths = []
+    per = -(-len(lines) // splits)
+    for i in range(splits):
+        path = directory / f"graph-{i:03d}.txt"
+        path.write_text("".join(lines[i * per:(i + 1) * per]))
+        paths.append(str(path))
+    return paths
