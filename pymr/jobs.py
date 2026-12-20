@@ -21,3 +21,12 @@ PAGERANK = {
     "python": ([str(APPS / "python/pr_map.py")], [str(APPS / "python/pr_reduce.py")]),
     "rust": ([str(BUILD / "pr_map_rust")], [str(BUILD / "pr_reduce_rust")]),
 }
+
+
+def base(name: str, inputs: list[str], scratch: Path | str, reducers: int, **options) -> dict:
+    scratch = Path(scratch).resolve()
+    job = {"name": name, "inputs": [str(Path(p).resolve()) for p in inputs], "reducers": reducers,
+           "work_dir": str(scratch / "work"), "out_dir": str(scratch / "out"),
+           "worker_timeout_ms": 600, "task_timeout_ms": 60000, "backup": False, "local_disk": True}
+    job.update(options)
+    return job
