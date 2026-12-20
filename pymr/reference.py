@@ -28,3 +28,24 @@ def partition(job: dict, key: bytes) -> int:
 def _run(argv: list[str], data: bytes, job: dict, kind: str, task: int) -> bytes:
     env = {**os.environ, **job.get("env", {}), "MR_TASK_KIND": kind, "MR_TASK_ID": str(task), "MR_REDUCERS": str(job["reducers"])}
     return subprocess.run(argv, input=data, capture_output=True, check=True, env=env).stdout
+
+
+def split(line: bytes) -> tuple[bytes, bytes]:
+    key, _, value = line.partition(b"\t")
+    return key, value
+
+
+def run(job: dict) -> list[bytes]:
+    """The contents of part-00000, part-00001, ... for this job."""
+    parts: list[list[tuple[bytes, bytes]]] = [[] for _ in range(job["reducers"])]
+    for task, path in enumerate(job["inputs"]):
+        for line in _run(job["map"], Path(path).read_bytes(), job, "map", task).split(b"\n"):
+            if line:
+                key, value = split(line)
+                parts[partition(job, key)].append((key, value))
+    out = []
+    for task, records in enumerate(parts):
+        records.sort()
+        data = b"".join(k + b"\t" + v + b"\n" for k, v in records)
+        out.append(_run(job["reduce"], data, job, "reduce", task))
+    return out
