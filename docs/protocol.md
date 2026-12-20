@@ -32,3 +32,28 @@ every case, including when it ignores the report (unknown attempt, or a worker i
 ## POST /ping
 
 `{"worker": "w0-1"}` every 100 ms. A worker silent for `worker_timeout_ms` is declared lost.
+
+## GET /status
+
+The job summary so far, in the same form `mrcoord` prints when the job ends.
+
+## The job file
+
+| Field | Meaning | Default |
+|---|---|---|
+| `name` | a label | |
+| `inputs` | input files; one map task each | required |
+| `map`, `reduce` | commands as argument lists | required |
+| `combine` | optional combiner command | none |
+| `reducers` | number of reduce tasks and output files | required |
+| `partitioner` | `hash` or `range` | `hash` |
+| `split_points` | for `range`: `reducers - 1` ascending keys | |
+| `work_dir`, `out_dir` | intermediate and output directories | required |
+| `worker_timeout_ms` | silence after which a worker is lost | 2000 |
+| `task_timeout_ms` | time after which an attempt is abandoned | 60000 |
+| `backup`, `backup_after_factor` | backup tasks, and how late is late | off, 2 |
+| `local_disk` | a lost worker's finished map output is lost too | off |
+| `max_failures` | command failures of one task that fail the job | 4 |
+| `env` | extra environment variables for the commands | none |
+
+Commands also receive `MR_TASK_KIND`, `MR_TASK_ID` and `MR_REDUCERS`.
