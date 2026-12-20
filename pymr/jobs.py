@@ -47,3 +47,15 @@ def inverted_index(inputs, scratch, reducers=4, **options) -> dict:
 
 def grep(inputs, scratch, pattern: str, **options) -> dict:
     return base("grep", inputs, scratch, 1, map=[str(APPS / "python/grep_map.py")], reduce=["cat"], env={"MR_PATTERN": pattern}, **options)
+
+
+def sample_split_points(inputs: list[str], reducers: int, sample: int = 2000, seed: int = 0) -> list[str]:
+    """Split points for a range partitioner, from a random sample of the keys: the (i/R)-quantiles of the
+    sample. With them every reduce task gets about the same number of records, whatever the key distribution."""
+    rng = random.Random(seed)
+    keys = []
+    for path in inputs:
+        with open(path) as f:
+            keys.extend(line.split("\t", 1)[0].rstrip("\n") for line in f)
+    picked = sorted(rng.sample(keys, min(sample, len(keys))))
+    return [picked[len(picked) * i // reducers] for i in range(1, reducers)]
