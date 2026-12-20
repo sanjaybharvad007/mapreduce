@@ -1,0 +1,196 @@
+{
+ "correctness": [
+  {
+   "application": "word count (combiner)",
+   "mode": "no faults",
+   "runs": 3,
+   "identical": 3,
+   "workers_died": 0,
+   "attempts_per_run": 12.0,
+   "tasks": 12,
+   "map_outputs_redone": 0
+  },
+  {
+   "application": "word count (combiner)",
+   "mode": "random crashes",
+   "runs": 12,
+   "identical": 12,
+   "workers_died": 32,
+   "attempts_per_run": 18.333333333333332,
+   "tasks": 12,
+   "map_outputs_redone": 44
+  },
+  {
+   "application": "word count (combiner)",
+   "mode": "kill -9",
+   "runs": 12,
+   "identical": 12,
+   "workers_died": 24,
+   "attempts_per_run": 16.416666666666668,
+   "tasks": 12,
+   "map_outputs_redone": 25
+  },
+  {
+   "application": "inverted index",
+   "mode": "no faults",
+   "runs": 3,
+   "identical": 3,
+   "workers_died": 0,
+   "attempts_per_run": 12.0,
+   "tasks": 12,
+   "map_outputs_redone": 0
+  },
+  {
+   "application": "inverted index",
+   "mode": "random crashes",
+   "runs": 12,
+   "identical": 12,
+   "workers_died": 33,
+   "attempts_per_run": 18.833333333333332,
+   "tasks": 12,
+   "map_outputs_redone": 49
+  },
+  {
+   "application": "inverted index",
+   "mode": "kill -9",
+   "runs": 12,
+   "identical": 12,
+   "workers_died": 24,
+   "attempts_per_run": 15.75,
+   "tasks": 12,
+   "map_outputs_redone": 35
+  },
+  {
+   "application": "sort (range partitioner)",
+   "mode": "no faults",
+   "runs": 3,
+   "identical": 3,
+   "workers_died": 0,
+   "attempts_per_run": 12.0,
+   "tasks": 12,
+   "map_outputs_redone": 0
+  },
+  {
+   "application": "sort (range partitioner)",
+   "mode": "random crashes",
+   "runs": 12,
+   "identical": 12,
+   "workers_died": 43,
+   "attempts_per_run": 21.75,
+   "tasks": 12,
+   "map_outputs_redone": 74
+  },
+  {
+   "application": "sort (range partitioner)",
+   "mode": "kill -9",
+   "runs": 12,
+   "identical": 12,
+   "workers_died": 23,
+   "attempts_per_run": 16.166666666666668,
+   "tasks": 12,
+   "map_outputs_redone": 36
+  },
+  {
+   "application": "grep",
+   "mode": "no faults",
+   "runs": 3,
+   "identical": 3,
+   "workers_died": 0,
+   "attempts_per_run": 9.0,
+   "tasks": 9,
+   "map_outputs_redone": 0
+  },
+  {
+   "application": "grep",
+   "mode": "random crashes",
+   "runs": 12,
+   "identical": 12,
+   "workers_died": 30,
+   "attempts_per_run": 14.416666666666666,
+   "tasks": 9,
+   "map_outputs_redone": 35
+  },
+  {
+   "application": "grep",
+   "mode": "kill -9",
+   "runs": 12,
+   "identical": 12,
+   "workers_died": 23,
+   "attempts_per_run": 11.75,
+   "tasks": 9,
+   "map_outputs_redone": 22
+  },
+  {
+   "application": "PageRank (4 chained jobs)",
+   "mode": "random crashes",
+   "runs": 6,
+   "identical": 6,
+   "workers_died": 44,
+   "attempts_per_run": null,
+   "tasks": null,
+   "map_outputs_redone": null
+  }
+ ],
+ "cost": [
+  {
+   "crash_probability": 0.0,
+   "median_ms": 684,
+   "min_ms": 649,
+   "max_ms": 691,
+   "median_attempts": 16,
+   "tasks": 16,
+   "median_wasted_fraction": 0.0,
+   "median_workers_died": 0,
+   "identical": 5,
+   "runs": 5
+  },
+  {
+   "crash_probability": 0.01,
+   "median_ms": 694,
+   "min_ms": 669,
+   "max_ms": 1919,
+   "median_attempts": 16,
+   "tasks": 16,
+   "median_wasted_fraction": 0.0,
+   "median_workers_died": 0,
+   "identical": 5,
+   "runs": 5
+  },
+  {
+   "crash_probability": 0.02,
+   "median_ms": 707,
+   "min_ms": 688,
+   "max_ms": 2032,
+   "median_attempts": 16,
+   "tasks": 16,
+   "median_wasted_fraction": 0.0,
+   "median_workers_died": 0,
+   "identical": 5,
+   "runs": 5
+  },
+  {
+   "crash_probability": 0.05,
+   "median_ms": 2221,
+   "min_ms": 688,
+   "max_ms": 11173,
+   "median_attempts": 28,
+   "tasks": 16,
+   "median_wasted_fraction": 0.5156990521327014,
+   "median_workers_died": 5,
+   "identical": 5,
+   "runs": 5
+  },
+  {
+   "crash_probability": 0.1,
+   "median_ms": 19951,
+   "min_ms": 13830,
+   "max_ms": 48284,
+   "median_attempts": 204,
+   "tasks": 16,
+   "median_wasted_fraction": 0.771947352417358,
+   "median_workers_died": 90,
+   "identical": 5,
+   "runs": 5
+  }
+ ]
+}
