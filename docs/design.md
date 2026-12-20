@@ -76,3 +76,19 @@ temporary file renamed to `part-NNNNN`.
 
 The renames are the commit points. A map attempt that dies leaves a `.tmp-` directory nobody refers to.
 Two copies of a reduce task both rename identical bytes onto the same name.
+
+## Fault injection
+
+A worker can be told to die at each of six checkpoints in a task (`-crash p`), to sleep before a task
+with some probability (`-stall`), or to be slow in every task (`-slow-ms`). Dying is `os.Exit(137)`: no
+report, no cleanup. The harness in `pymr/cluster.py` can also send `kill -9` at chosen times, and it
+replaces dead workers with new ones under new names, as a cluster manager would.
+
+## What is not here
+
+- **The coordinator is a single point of failure.** The paper's answer was to restart the job; so is this one's.
+- **No distributed file system.** Inputs, intermediate files and outputs are local files, and "local disk"
+  is simulated by deleting a lost worker's directory.
+- **No data locality**, since there is one machine.
+- **No bad-record skipping** (paper, section 4.6) and no counters beyond the per-task statistics.
+- **A map task's output is held in memory** before it is written; only the reduce side streams.
