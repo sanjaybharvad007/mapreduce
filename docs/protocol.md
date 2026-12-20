@@ -57,3 +57,10 @@ The job summary so far, in the same form `mrcoord` prints when the job ends.
 | `env` | extra environment variables for the commands | none |
 
 Commands also receive `MR_TASK_KIND`, `MR_TASK_ID` and `MR_REDUCERS`.
+
+## The event log
+
+`mrcoord -events file` writes one JSON object per line: `worker-joined`, `assign`, `done`, `late`,
+`failed`, `abandoned`, `output-lost`, `worker-lost`, `job-done`, `job-failed`, each with the time in
+milliseconds since the job started. `sql/events.sql` holds the queries that turn a log into per-attempt
+and per-worker tables.
