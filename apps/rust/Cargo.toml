@@ -1,0 +1,23 @@
+[package]
+name = "mrapps"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "wc_map"
+path = "src/wc_map.rs"
+
+[[bin]]
+name = "wc_reduce"
+path = "src/wc_reduce.rs"
+
+[[bin]]
+name = "pr_map"
+path = "src/pr_map.rs"
+
+[[bin]]
+name = "pr_reduce"
+path = "src/pr_reduce.rs"
+
+[profile.release]
+opt-level = 3
