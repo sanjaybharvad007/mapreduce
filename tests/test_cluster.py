@@ -67,3 +67,28 @@ def test_crashes_actually_happen_at_this_rate(text_inputs, tmp_path):
     for seed in range(4):
         lost += check(jobs.inverted_index(text_inputs, tmp_path / str(seed)), workers=3, faults=cluster.Faults(crash=0.08, seed=seed)).workers_started - 3
     assert lost > 0, "the test above would prove nothing if no worker ever crashed"
+
+
+def test_killed_worker_with_local_disk_reruns_its_map_tasks(text_inputs, tmp_path):
+    # The worker is killed as soon as one of its map tasks has been accepted. Every task is padded to
+    # 150 ms, so the rest of the job outlasts the 600 ms it takes to notice the loss.
+    faults = cluster.Faults(slow_ms={0: 150, 1: 150, 2: 150}, kill_after_maps=[(0, 1)], respawn=False)
+    result = check(jobs.word_count(text_inputs, tmp_path, local_disk=True), workers=3, faults=faults)
+    s = result.summary
+    assert s["workers_lost"] == 1
+    assert s["map_outputs_lost"] >= 1 and s["attempts"] > 10
+    assert len(analysis.run(result.events, "reexecuted")) == s["map_outputs_lost"]
+
+
+def test_killed_worker_with_shared_storage_keeps_finished_map_output(text_inputs, tmp_path):
+    faults = cluster.Faults(slow_ms={0: 150, 1: 150, 2: 150}, kill_after_maps=[(0, 1)], respawn=False)
+    result = check(jobs.word_count(text_inputs, tmp_path, local_disk=False), workers=3, faults=faults)
+    assert result.summary["workers_lost"] == 1 and result.summary["map_outputs_lost"] == 0
+
+
+def test_backup_tasks_route_around_a_slow_worker(text_inputs, tmp_path):
+    slow = cluster.Faults(slow_ms={0: 2500})
+    with_backup = check(jobs.word_count(text_inputs, tmp_path / "a", backup=True), workers=3, faults=slow)
+    without = check(jobs.word_count(text_inputs, tmp_path / "b", backup=False), workers=3, faults=slow)
+    assert with_backup.summary["backups_won"] >= 1
+    assert with_backup.summary["millis"] < 0.7 * without.summary["millis"]
