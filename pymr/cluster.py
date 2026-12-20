@@ -37,3 +37,35 @@ class Result:
     events: list[dict]
     seconds: float
     workers_started: int
+
+
+def free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def run(job: dict, workers: int = 3, faults: Faults | None = None, limit: float = 120.0, clean: bool = True) -> Result:
+    """Run `job` (a dict in the form of the job file). Returns when the coordinator has exited."""
+    faults = faults or Faults()
+    work, out = Path(job["work_dir"]), Path(job["out_dir"])
+    if clean:
+        shutil.rmtree(work, ignore_errors=True)
+        shutil.rmtree(out, ignore_errors=True)
+    work.mkdir(parents=True, exist_ok=True)
+    job_file, events_file = work / "job.json", work / "events.jsonl"
+    job_file.write_text(json.dumps(job, indent=1))
+    port = free_port()
+    url = f"http://127.0.0.1:{port}"
+    coordinator = subprocess.Popen([str(COORDINATOR), "-job", str(job_file), "-listen", f"127.0.0.1:{port}", "-events", str(events_file),
+                                    "-limit", f"{limit}s"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    for _ in range(500):
+        try:
+            socket.create_connection(("127.0.0.1", port), timeout=0.2).close()
+            break
+        except OSError:
+            if coordinator.poll() is not None:
+                raise JobFailed(coordinator.stderr.read().strip())
+            time.sleep(0.01)
+
+    started = 0
