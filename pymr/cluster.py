@@ -69,3 +69,58 @@ def run(job: dict, workers: int = 3, faults: Faults | None = None, limit: float 
             time.sleep(0.01)
 
     started = 0
+
+    def spawn(slot: int) -> subprocess.Popen:
+        nonlocal started
+        started += 1
+        argv = [str(WORKER), "-coordinator", url, "-name", f"w{slot}-{started}", "-seed", str(faults.seed * 1000 + started)]
+        if faults.crash:
+            argv += ["-crash", str(faults.crash)]
+        if faults.stall:
+            argv += ["-stall", str(faults.stall), "-stall-ms", str(faults.stall_ms)]
+        if slot in faults.slow_ms:
+            argv += ["-slow-ms", str(faults.slow_ms[slot])]
+        return subprocess.Popen(argv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    begin = time.time()
+    slots = [spawn(i) for i in range(workers)]
+    kills = sorted(faults.kill_at)
+    pending = list(faults.kill_after_maps)
+    try:
+        while coordinator.poll() is None:
+            now = time.time() - begin
+            while kills and kills[0][0] <= now:
+                _, slot = kills.pop(0)
+                if slots[slot].poll() is None:
+                    slots[slot].send_signal(signal.SIGKILL)
+            if pending:
+                # Killing on an event instead of a time: the same thing happens however fast the machine is.
+                accepted: dict[str, int] = {}
+                for line in events_file.read_text().splitlines() if events_file.exists() else []:
+                    if '"event":"done","kind":"map"' in line:
+                        worker = json.loads(line)["worker"]
+                        accepted[worker] = accepted.get(worker, 0) + 1
+                for slot, count in list(pending):
+                    if sum(n for name, n in accepted.items() if name.startswith(f"w{slot}-")) >= count:
+                        pending.remove((slot, count))
+                        if slots[slot].poll() is None:
+                            slots[slot].send_signal(signal.SIGKILL)
+            for i, process in enumerate(slots):
+                # A worker that died (crash injection or kill) is replaced, as a cluster manager would.
+                if process.poll() is not None and process.returncode != 0 and faults.respawn:
+                    slots[i] = spawn(i)
+            time.sleep(0.01)
+    finally:
+        for process in slots:
+            if process.poll() is None:
+                process.kill()
+            process.wait()
+    seconds = time.time() - begin
+    stdout, stderr = coordinator.communicate()
+    if not stdout.strip():
+        raise JobFailed(stderr.strip() or "the coordinator printed no summary")
+    summary = json.loads(stdout.strip().splitlines()[-1])
+    events = [json.loads(line) for line in events_file.read_text().splitlines()]
+    if coordinator.returncode != 0 or not summary["done"]:
+        raise JobFailed(stderr.strip() or "the job did not finish")
+    return Result(summary, events, seconds, started)
