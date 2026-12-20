@@ -62,3 +62,17 @@ that failed because a map output file was missing is not counted: that is the wo
 Its running attempts are abandoned, and if `local_disk` is set its *finished* map tasks go back to idle
 too, because their output lived on the machine that died (paper, section 3.3). Finished reduce tasks are
 never re-executed: their output is in the shared output directory.
+
+## Worker
+
+A loop: ask for a task, do it, report. A second goroutine sends a heartbeat every 100 ms so that a long
+task is not mistaken for a dead machine.
+
+A map task runs the map command on its split, partitions the records, sorts each partition, optionally
+pipes it through the combiner, and writes one file per partition into a temporary directory that is
+renamed when complete. A reduce task opens the same partition file of every map task, merges them with a
+heap holding one record per file, and streams the result into the reduce command; the output goes to a
+temporary file renamed to `part-NNNNN`.
+
+The renames are the commit points. A map attempt that dies leaves a `.tmp-` directory nobody refers to.
+Two copies of a reduce task both rename identical bytes onto the same name.
