@@ -41,3 +41,75 @@ lost. Nothing here was run on a real cluster, and the README says so wherever it
 9. [Repository layout](#repository-layout)
 10. [Testing](#testing)
 11. [References](#references)
+
+## Technologies
+
+All of these ran; the numbers in this README come from them.
+
+| Technology | Used for | Where |
+|---|---|---|
+| Go 1.24 | coordinator, worker, merge, fault injection | `framework/` |
+| Go `net/http`, `encoding/json` | the worker-coordinator protocol | `framework/mr/coordinator.go` |
+| Go `container/heap` | k-way merge of sorted map output | `framework/mr/records.go` |
+| Python 3 | reference implementation, cluster harness, applications, experiments | `pymr/`, `apps/python/` |
+| C++17 | word count | `apps/cpp/` |
+| Rust | word count, PageRank | `apps/rust/` |
+| Java 21 | word count | `apps/java/` |
+| TypeScript on Node 22 | word count | `apps/typescript/` |
+| SQL on DuckDB | queries over the scheduler's event log | `sql/events.sql` |
+| NumPy | PageRank baseline, data generation | `pymr/pagerank.py`, `pymr/data.py` |
+| pandas | event log tables | `pymr/analysis.py` |
+| pytest, `go test` | tests | `tests/`, `framework/mr/*_test.go` |
+| matplotlib | figures | `experiments/make_figures.py` |
+| Make, Bash | build, by-hand demo | `Makefile`, `scripts/wordcount.sh` |
+
+Written but **not run**: the GitHub Actions workflow in `.github/workflows/ci.yml`.
+
+## Quick start
+
+```bash
+pip install -r requirements.txt
+make build          # Go, C++, Rust and Java programs into build/
+make test           # 15 Go tests, 35 pytest tests
+scripts/wordcount.sh README.md docs/*.md     # a coordinator and three workers, started by hand
+```
+
+From Python:
+
+```python
+from pymr import cluster, data, jobs, reference
+
+inputs = data.write_splits("artifacts/demo/in", data.text_lines(5000, seed=1), 8)
+job = jobs.word_count(inputs, "artifacts/demo", reducers=4, language="rust", backup=True)
+result = cluster.run(job, workers=3, faults=cluster.Faults(crash=0.04, seed=7))
+assert reference.read_output(job["out_dir"], 4) == reference.run(job)
+print(result.summary)
+```
+
+## How it works
+
+`docs/design.md` has the full account; `docs/protocol.md` the messages and the job file.
+
+**An application is two commands.** Map reads an input split and writes `key<TAB>value` lines. Reduce
+reads the lines of one partition, sorted, and writes output. Because they are commands and not
+functions, the same framework runs word count written in five languages.
+
+**The coordinator** hands out map tasks, then reduce tasks. A worker that stops sending heartbeats is
+declared lost: the tasks it was running go back in the queue, and so do the map tasks it had already
+*finished*, because their output was on its disk. A task whose command fails four times fails the job.
+
+**Backup tasks.** When nothing is left to start, the task that has been running longest gets a second
+copy on another worker, if it has run more than twice the median of the tasks already finished. The
+first copy to report wins.
+
+**Atomic commit by rename.** A map task writes into a temporary directory and renames it; a reduce task
+writes a temporary file and renames it onto `part-NNNNN`. A worker that dies leaves nothing that looks
+finished.
+
+**Determinism.** Records are sorted by key *and value* before reduce sees them, and partitioning is a
+pure function of the key, so the output is a function of the input alone. That is what makes the
+central claim testable: `pymr/reference.py` computes the job in one process and every cluster run is
+compared with it byte for byte.
+
+**Fault injection.** Workers can be told to die at each of six checkpoints in a task with a given
+probability, to stall, or to be slow; the test harness can also `kill -9` them at chosen moments.
