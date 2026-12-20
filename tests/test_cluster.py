@@ -107,3 +107,24 @@ def test_pagerank_on_the_cluster_with_crashes_equals_the_reference(tmp_path):
     ranks, history = pagerank.run(inputs, tmp_path / "run", len(graph), 2, reducers=3, workers=3, faults=cluster.Faults(crash=0.03, seed=2))
     assert ranks == expected, "not close: equal, because the order of every floating-point sum is fixed"
     assert all(h["summary"]["done"] for h in history)
+
+
+def test_event_log_queries(text_inputs, tmp_path):
+    job = jobs.word_count(text_inputs, tmp_path)
+    result = cluster.run(job, workers=3)
+    attempts = analysis.run(result.events, "attempts")
+    assert len(attempts) == result.summary["attempts"] and set(attempts["outcome"]) == {"done"}
+    from_file = analysis.run(tmp_path / "work" / "events.jsonl", "attempts")
+    assert from_file.equals(attempts) or len(from_file) == len(attempts)
+    workers = analysis.run(result.events, "workers")
+    assert workers["accepted"].sum() == 10 and not workers["lost"].any()
+    phases = analysis.run(result.events, "phases").set_index("kind")
+    assert phases.loc["map", "last_done"] <= phases.loc["reduce", "first_assigned"]
+    assert analysis.wasted_fraction(result.events) == 0.0
+
+
+def test_bad_job_file_is_rejected(tmp_path):
+    bad = tmp_path / "job.json"
+    bad.write_text(json.dumps({"inputs": [], "map": ["cat"], "reduce": ["cat"], "reducers": 1, "work_dir": "w", "out_dir": "o"}))
+    process = subprocess.run([str(cluster.COORDINATOR), "-job", str(bad)], capture_output=True, text=True)
+    assert process.returncode == 2 and "at least one input" in process.stderr
