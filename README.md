@@ -154,3 +154,59 @@ at 85%, six of the 18. With shared storage for intermediate files the number is 
 Job time rose from 1.95 s undisturbed to between 2.6 and 3.1 s with local disks, against 2.1 to 2.6 s
 with shared storage; running the whole job on two workers from the start took 2.5 s. The output was
 identical in all 30 runs.
+
+### 3. Backup tasks turn a slow machine from a disaster into a non-event
+
+![Backup tasks](results/figures/backup_tasks.png)
+
+| Situation | Without backup tasks | With |
+|---|---|---|
+| no slow worker | 1.11 s | 1.11 s |
+| one worker 1.5 s slower in every task | 3.14 s | 1.09 s |
+| one worker 4 s slower in every task | 8.14 s | 1.27 s |
+| any task stalls 3 s with probability 0.1 | 4.03 s | 1.44 s |
+
+Medians of five runs. Without backups the job waits for the slow worker twice, once in each phase,
+which is why the first column is close to twice the per-task delay. In the median run one backup task
+was started and it won. The paper reports 44% longer for its sort benchmark without backup tasks; the
+effect here is larger because one of three workers is slow, not a few of 1,800.
+
+### 4. The combiner shrinks the shuffle by up to 98%, and the job is not faster for it
+
+![Combiner](results/figures/combiner.png)
+
+Word count of 720,000 words. The combiner cut the records stored by map tasks to 149,000, 80,000 and
+13,000 depending on how skewed the word frequencies are. Job time went from 453 to 591 ms in the least
+skewed case, was unchanged in the middle one, and fell from 412 to 336 ms in the most skewed.
+
+The reason is specific to this setup and worth stating plainly: the shuffle here is a local file read,
+which costs almost nothing, while the combiner is an extra process per map task per partition. The
+combiner pays for itself when the shuffle crosses a network, and this experiment has no network.
+
+### 5. A range partitioner is only as good as its split points
+
+![Partitioner](results/figures/partitioner.png)
+
+Sorting 80,000 records into 8 output files that are globally ordered needs a range partitioner. Split
+the alphabet evenly and skewed keys put 59% of all records into one reduce task, whose run time was 25
+ms against 7 ms for the slowest task otherwise. Split points taken from a sample of 2,000 keys bring
+the largest task to 14%, close to the ideal 12.5%. Hash partitioning is as even (13%) but its output
+files are not in order relative to one another.
+
+The sample does not need to be large: 1,000 keys gave a largest share of 14% in the median and 15% in
+the worst of 20 samples; 20 keys gave 26% and 36%.
+
+### 6. For small tasks, the language's start-up time is most of the cost
+
+![Languages](results/figures/languages.png)
+
+All five word counts write the same bytes. On four large splits Rust and C++ process 19 and 18 MB/s,
+Python 8.3, TypeScript 7.9 and Java 6.6. Cut the same input into 32 splits and Java falls to 1.9 MB/s
+and TypeScript to 2.5, while Rust keeps 13.7.
+
+| | Rust | C++ | Python | Java | TypeScript (Node) |
+|---|---|---|---|---|---|
+| start-up, map command on empty input | 1.1 ms | 1.5 ms | 17 ms | 31 ms | 49 ms |
+
+A job with 32 map tasks, 4 partitions and a combiner starts 164 processes. At 49 ms each that is 8
+seconds of processor time before a single word is counted.
