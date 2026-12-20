@@ -59,3 +59,15 @@ def sample_split_points(inputs: list[str], reducers: int, sample: int = 2000, se
             keys.extend(line.split("\t", 1)[0].rstrip("\n") for line in f)
     picked = sorted(rng.sample(keys, min(sample, len(keys))))
     return [picked[len(picked) * i // reducers] for i in range(1, reducers)]
+
+
+def uniform_split_points(reducers: int) -> list[str]:
+    """Split points that divide the alphabet evenly: right only if the keys are spread evenly."""
+    return [chr(ord("a") + 26 * i // reducers) for i in range(1, reducers)]
+
+
+def sort(inputs, scratch, reducers=4, split_points: list[str] | None = None, **options) -> dict:
+    """A distributed sort: the map and reduce steps are the identity; the framework's partitioning and
+    merging do the work. With a range partitioner the part files, read in order, are the sorted data."""
+    points = split_points if split_points is not None else sample_split_points(inputs, reducers)
+    return base("sort", inputs, scratch, reducers, map=["cat"], reduce=["cat"], partitioner="range", split_points=points, **options)
