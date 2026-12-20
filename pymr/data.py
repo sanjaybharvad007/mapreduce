@@ -48,3 +48,16 @@ def documents(count: int, seed: int = 0, lines_per_document: int = 4) -> list[st
     """`document<TAB>text` lines for the inverted index."""
     lines = text_lines(count * lines_per_document, seed, vocabulary_size=2000)
     return [f"doc{d:05d}\t" + " ".join(lines[d * lines_per_document:(d + 1) * lines_per_document]) for d in range(count)]
+
+
+def sort_records(count: int, seed: int = 0, skew: float = 0.0) -> list[str]:
+    """`key<TAB>payload` lines with ten-character keys. With skew > 0 the keys crowd towards the start of the alphabet."""
+    rng = np.random.default_rng(seed)
+    letters = np.array(list("abcdefghijklmnopqrstuvwxyz"))
+    if skew > 0:
+        weights = np.exp(-skew * np.arange(26))
+        first = rng.choice(26, size=count, p=weights / weights.sum())
+    else:
+        first = rng.integers(0, 26, count)
+    rest = rng.integers(0, 26, (count, 9))
+    return ["".join(letters[[f, *r]]) + f"\tpayload-{i:08d}" for i, (f, r) in enumerate(zip(first, rest))]
