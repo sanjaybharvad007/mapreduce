@@ -99,3 +99,38 @@ def combiner():
     axes[1].set_title("... but on one machine the job is no faster", loc="left", color=INK, fontsize=10.5)
     fig.tight_layout()
     finish(fig, "combiner.png")
+
+
+def partitioner():
+    data = load("shuffle")["partitioner"]
+    fig, axes = plt.subplots(1, 2, figsize=(8.6, 3.6))
+    ax = axes[0]
+    skews = sorted({r["skew"] for r in data["schemes"]})
+    schemes = list(dict.fromkeys(r["scheme"] for r in data["schemes"]))
+    names = ["hash", "range: even split", "range: sampled"]
+    for i, (scheme, color) in enumerate(zip(schemes, (AQUA, ORANGE, BLUE))):
+        values = [next(r for r in data["schemes"] if r["scheme"] == scheme and r["skew"] == s)["largest_share"] * 100 for s in skews]
+        xs = [j + (i - 1) * 0.26 for j in range(len(skews))]
+        ax.bar(xs, values, width=0.24, color=color, label=names[i])
+        for x, v in zip(xs, values):
+            ax.text(x, v + 0.8, f"{v:.0f}", ha="center", color=INK, fontsize=8.5)
+    ax.axhline(12.5, color=MUTED, lw=1, ls="--", label="an even share (12.5%)")
+    ax.set_xticks(range(len(skews)), ["uniform keys", "skew 0.15", "skew 0.3"])
+    ax.set_ylabel("largest reduce task, % of all records")
+    ax.set_ylim(0, 72)
+    ax.grid(axis="x", visible=False)
+    ax.legend(loc="upper left")
+    ax.set_title("Sorting 80,000 records into 8 parts", loc="left", color=INK, fontsize=10.5)
+    ax = axes[1]
+    rows = data["sample_size"]
+    ax.plot([r["sample"] for r in rows], [r["median_largest_share"] * 100 for r in rows], color=BLUE, lw=2, marker="o", ms=6, label="median of 20 samples")
+    ax.plot([r["sample"] for r in rows], [r["worst_largest_share"] * 100 for r in rows], color=ORANGE, lw=2, marker="o", ms=6, label="worst of 20")
+    ax.axhline(12.5, color=MUTED, lw=1, ls="--")
+    ax.set_xscale("log")
+    ax.set_ylim(0, 40)
+    ax.set_xlabel("keys sampled to choose the split points")
+    ax.set_ylabel("largest reduce task, % of all records")
+    ax.legend(loc="upper right")
+    ax.set_title("How large a sample (skew 0.3)", loc="left", color=INK, fontsize=10.5)
+    fig.tight_layout()
+    finish(fig, "partitioner.png")
