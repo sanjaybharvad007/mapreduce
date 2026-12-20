@@ -41,3 +41,39 @@ def iteration_job(inputs: list[str], scratch: Path, nodes: int, damping: float, 
     map_command, reduce_command = jobs.PAGERANK[language]
     env = {"MR_NODES": str(nodes), "MR_DAMPING": repr(damping), "MR_DANGLING": repr(dangling), "MR_FIRST": "1" if first else "0"}
     return jobs.base(f"pagerank-{language}", inputs, scratch, reducers, map=map_command, reduce=reduce_command, env=env, **options)
+
+
+def run(graph_inputs: list[str], scratch: Path | str, nodes: int, iterations: int, damping: float = 0.85, reducers: int = 4,
+        workers: int = 3, faults: cluster.Faults | None = None, language: str = "python", on_cluster: bool = True,
+        tolerance: float | None = None, **options):
+    """Run PageRank. Iteration k's output is iteration k+1's input, one map task per part file.
+
+    Returns (ranks, history): `ranks` is node -> rank after the last completed power-iteration step and
+    `history` has one entry per job with the L1 change of the ranks and the cluster summary. Job k
+    reports the ranks after k-1 steps, so `iterations` steps take iterations + 1 jobs. With `tolerance`
+    the chain stops as soon as the L1 change falls below it.
+    """
+    scratch = Path(scratch)
+    inputs, dangling, previous, history = graph_inputs, 0.0, None, []
+    ranks: dict[str, float] = {}
+    for k in range(iterations + 1):
+        job = iteration_job(inputs, scratch / f"iter-{k:02d}", nodes, damping, dangling, k == 0, reducers, language, **options)
+        if on_cluster:
+            result = cluster.run(job, workers=workers, faults=faults)
+            parts = reference.read_output(job["out_dir"], reducers)
+            summary = result.summary
+        else:
+            parts = reference.run(job)
+            out = Path(job["out_dir"])
+            out.mkdir(parents=True, exist_ok=True)
+            for r, data in enumerate(parts):
+                (out / f"part-{r:05d}").write_bytes(data)
+            summary = {}
+        ranks, dangling = read_iteration(parts)
+        change = None if previous is None else sum(abs(ranks[n] - previous[n]) for n in ranks)
+        history.append({"job": k, "steps": k, "l1_change": change, "dangling": dangling, "summary": summary})
+        previous = ranks
+        inputs = [str(Path(job["out_dir"]) / f"part-{r:05d}") for r in range(reducers)]
+        if tolerance is not None and change is not None and change < tolerance:
+            break
+    return ranks, history
