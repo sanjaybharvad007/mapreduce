@@ -37,3 +37,28 @@ and in most tests. Three decisions make it possible:
 2. **Partitioning is a pure function of the key**: FNV-1a modulo the number of reduce tasks, or a binary
    search in the split points. The Go and Python implementations are tested against the same vectors.
 3. **A task's output is the same whoever produces it**, so it does not matter which attempt wins.
+
+## Coordinator
+
+One process, one job. State per task: idle, running or done, the attempts in flight, and for a finished
+map task the directory holding its output and the worker that wrote it.
+
+`NextTask` (a worker asks for work):
+
+1. a worker that was given up on is told to exit, since its files have been deleted;
+2. any idle task of the current phase is handed out; the reduce phase starts when every map task is done;
+3. otherwise, if backup tasks are on, the longest-running task without a backup gets a second copy,
+   provided it has run longer than `backup_after_factor` times the median duration of its finished
+   siblings and the asking worker is not the one already running it;
+4. otherwise the worker waits and asks again.
+
+`Finish` (a worker reports): an unknown attempt or a dead worker is ignored. The first successful
+attempt of a task is accepted; a later one is recorded as late and dropped. A failed attempt puts the
+task back in the queue, and after `max_failures` failures of its command the job is given up, because a
+deterministic command that failed four times on the same input will fail a fifth time. A reduce attempt
+that failed because a map output file was missing is not counted: that is the worker loss, not a bug.
+
+`Check` (every 50 ms): a worker that has not been heard from for `worker_timeout_ms` is declared lost.
+Its running attempts are abandoned, and if `local_disk` is set its *finished* map tasks go back to idle
+too, because their output lived on the machine that died (paper, section 3.3). Finished reduce tasks are
+never re-executed: their output is in the shared output directory.
