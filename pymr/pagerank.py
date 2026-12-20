@@ -20,3 +20,17 @@ def write_graph(directory: Path | str, graph: dict[int, list[int]], splits: int)
         path.write_text("".join(lines[i * per:(i + 1) * per]))
         paths.append(str(path))
     return paths
+
+
+def read_iteration(parts: list[bytes]) -> tuple[dict[str, float], float]:
+    """From one iteration's output: the rank of every node as that iteration's map step computed it,
+    and the dangling mass the next iteration needs."""
+    ranks, dangling = {}, 0.0
+    for part in parts:
+        for line in part.decode().splitlines():
+            fields = line.split("\t")
+            if fields[0] == "!dangling":
+                dangling = float(fields[1])
+            else:
+                ranks[fields[0]] = float(fields[3])
+    return ranks, dangling
