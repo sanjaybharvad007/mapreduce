@@ -34,3 +34,10 @@ def read_iteration(parts: list[bytes]) -> tuple[dict[str, float], float]:
             else:
                 ranks[fields[0]] = float(fields[3])
     return ranks, dangling
+
+
+def iteration_job(inputs: list[str], scratch: Path, nodes: int, damping: float, dangling: float, first: bool,
+                  reducers: int, language: str = "python", **options) -> dict:
+    map_command, reduce_command = jobs.PAGERANK[language]
+    env = {"MR_NODES": str(nodes), "MR_DAMPING": repr(damping), "MR_DANGLING": repr(dangling), "MR_FIRST": "1" if first else "0"}
+    return jobs.base(f"pagerank-{language}", inputs, scratch, reducers, map=map_command, reduce=reduce_command, env=env, **options)
