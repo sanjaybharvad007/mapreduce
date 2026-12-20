@@ -38,3 +38,64 @@ def crash_cost():
     ax.set_title("Word count, 16 tasks: every run still gives the reference output", loc="left", color=INK, fontsize=10.5)
     ax.text(0.01, 0.93, "bar: median of 5 runs   line: fastest to slowest", transform=ax.transAxes, color=MUTED, fontsize=8.5)
     finish(fig, "crash_cost.png")
+
+
+def worker_loss():
+    kill = load("recovery")["kill"]
+    fig, ax = plt.subplots(figsize=(6.2, 3.6))
+    for storage, color in (("local disks", ORANGE), ("shared storage", BLUE)):
+        rows = [r for r in kill["rows"] if r["storage"] == storage]
+        xs = [r["killed_at_fraction"] * 100 for r in rows]
+        ax.plot(xs, [r["median_map_outputs_redone"] for r in rows], color=color, lw=2, marker="o", ms=6, label=storage)
+    ax.set_xlabel("when the worker is killed, % of the undisturbed job's duration")
+    ax.set_ylabel("finished map tasks that had to run again")
+    ax.set_ylim(-0.4, 7)
+    ax.set_title("Losing one of three workers (18 map tasks, 6 reduce tasks)", loc="left", color=INK, fontsize=10.5)
+    ax.text(84, 6.25, "local disks", color=ORANGE, ha="right", va="bottom")
+    ax.text(84, 0.25, "shared storage", color=BLUE, ha="right", va="bottom")
+    finish(fig, "worker_loss.png")
+
+
+def backup_tasks():
+    rows = load("recovery")["backup"]
+    situations = list(dict.fromkeys(r["situation"] for r in rows))
+    labels = ["no slow\nworker", "one worker\n+1.5 s per task", "one worker\n+4 s per task", "any task stalls 3 s\n(probability 0.1)"]
+    fig, ax = plt.subplots(figsize=(6.6, 3.7))
+    for offset, backup, color, label in ((-0.2, False, ORANGE, "without backup tasks"), (0.2, True, BLUE, "with backup tasks")):
+        values = [next(r for r in rows if r["situation"] == s and r["backup_tasks"] == backup) for s in situations]
+        xs = [i + offset for i in range(len(situations))]
+        ax.bar(xs, [v["median_ms"] / 1000 for v in values], width=0.36, color=color, label=label)
+        for x, v in zip(xs, values):
+            ax.plot([x, x], [v["min_ms"] / 1000, v["max_ms"] / 1000], color=INK, lw=1.2)
+            ax.text(x, v["max_ms"] / 1000 + 0.15, f"{v['median_ms'] / 1000:.1f}", ha="center", color=INK, fontsize=8.5)
+    ax.set_xticks(range(len(situations)), labels)
+    ax.grid(axis="x", visible=False)
+    ax.set_ylabel("job time, seconds")
+    ax.set_ylim(0, 9.6)
+    ax.legend(loc="upper left")
+    ax.set_title("Backup tasks: median of 5 runs, line from fastest to slowest", loc="left", color=INK, fontsize=10.5)
+    finish(fig, "backup_tasks.png")
+
+
+def combiner():
+    rows = load("shuffle")["combiner"]
+    zipfs = sorted({r["zipf_exponent"] for r in rows})
+    fig, axes = plt.subplots(1, 2, figsize=(8.4, 3.5))
+    for ax, key, scale, ylabel in ((axes[0], "shuffle_records", 1000, "records stored by map tasks, thousands"), (axes[1], "median_ms", 1, "job time, ms")):
+        for offset, combine, color, label in ((-0.2, False, ORANGE, "no combiner"), (0.2, True, BLUE, "combiner")):
+            values = [next(r for r in rows if r["zipf_exponent"] == z and r["combiner"] == combine)[key] / scale for z in zipfs]
+            xs = [i + offset for i in range(len(zipfs))]
+            ax.bar(xs, values, width=0.36, color=color, label=label)
+            for x, v in zip(xs, values):
+                ax.text(x, v, f"{v:.0f}", ha="center", va="bottom", color=INK, fontsize=8.5)
+        ax.set_xticks(range(len(zipfs)), [f"{z}" for z in zipfs])
+        ax.set_xlabel("Zipf exponent of the word frequencies")
+        ax.set_ylabel(ylabel)
+        ax.grid(axis="x", visible=False)
+    axes[0].set_ylim(0, 900)
+    axes[1].set_ylim(0, 720)
+    axes[0].legend(loc="upper center", ncol=2, bbox_to_anchor=(0.5, 1.0))
+    axes[0].set_title("Far fewer records cross the shuffle ...", loc="left", color=INK, fontsize=10.5)
+    axes[1].set_title("... but on one machine the job is no faster", loc="left", color=INK, fontsize=10.5)
+    fig.tight_layout()
+    finish(fig, "combiner.png")
