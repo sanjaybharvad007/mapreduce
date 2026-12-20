@@ -61,3 +61,24 @@ def sort_records(count: int, seed: int = 0, skew: float = 0.0) -> list[str]:
         first = rng.integers(0, 26, count)
     rest = rng.integers(0, 26, (count, 9))
     return ["".join(letters[[f, *r]]) + f"\tpayload-{i:08d}" for i, (f, r) in enumerate(zip(first, rest))]
+
+
+def web_graph(nodes: int, seed: int = 0, mean_links: float = 8.0, dangling: float = 0.05) -> dict[int, list[int]]:
+    """A directed graph in which popular pages attract more links (preferential attachment), with some pages
+    that link nowhere. Returns node -> sorted list of distinct targets."""
+    rng = np.random.default_rng(seed)
+    targets: list[int] = [0]             # a node appears once per incoming link, plus once for existing
+    graph: dict[int, list[int]] = {0: []}
+    for node in range(1, nodes):
+        if rng.random() < dangling:
+            graph[node] = []
+        else:
+            count = max(1, int(rng.poisson(mean_links)))
+            pool = np.array(targets)
+            picks = set(int(x) for x in pool[rng.integers(0, len(pool), count)])
+            picks |= set(int(x) for x in rng.integers(0, node, max(1, count // 4)))     # some links to anywhere
+            picks.discard(node)
+            graph[node] = sorted(picks)
+        targets.append(node)
+        targets.extend(graph[node])
+    return graph
