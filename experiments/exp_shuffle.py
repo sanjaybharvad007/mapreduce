@@ -30,3 +30,40 @@ def combiner(root):
             print(rows[-1], flush=True)
         assert outputs[False] == outputs[True]
     return rows
+
+
+def partitioner(root):
+    reducers = 8
+    out = {"schemes": [], "sample_size": []}
+    for skew in (0.0, 0.15, 0.3):
+        records = data.sort_records(80000, seed=2, skew=skew)
+        inputs = data.write_splits(root / f"sort-{skew}", records, 8)
+        schemes = {"hash": None, "range, even split of the alphabet": jobs.uniform_split_points(reducers),
+                   "range, split points from a sample of 2000": jobs.sample_split_points(inputs, reducers, sample=2000)}
+        for name, points in schemes.items():
+            if points is None:
+                job = jobs.base("sort-hash", inputs, root / "run", reducers, map=["cat"], reduce=["cat"])
+            else:
+                job = jobs.sort(inputs, root / "run", reducers=reducers, split_points=points)
+            result = cluster.run(job, workers=2)
+            parts = reference.read_output(job["out_dir"], reducers)
+            sizes = [p.count(b"\n") for p in parts]
+            reduce_ms = sorted(e["stats"]["total_millis"] for e in result.events if e["event"] == "done" and e.get("kind") == "reduce")
+            globally_sorted = b"".join(parts).decode().splitlines() == sorted(records)
+            out["schemes"].append({"skew": skew, "scheme": name, "largest_share": max(sizes) / len(records), "ideal_share": 1 / reducers,
+                                   "sizes": sizes, "slowest_reduce_ms": reduce_ms[-1], "median_reduce_ms": reduce_ms[len(reduce_ms) // 2],
+                                   "output_is_globally_sorted": globally_sorted, "job_ms": result.summary["millis"]})
+            print({k: v for k, v in out["schemes"][-1].items() if k != "sizes"}, flush=True)
+    # How large a sample does the range partitioner need?  Partition sizes computed directly: no cluster needed.
+    records = data.sort_records(80000, seed=2, skew=0.3)
+    inputs = data.write_splits(root / "sample", records, 8)
+    keys = [r.split("\t")[0].encode() for r in records]
+    for sample in (20, 50, 100, 300, 1000, 3000, 10000):
+        shares = []
+        for seed in range(20):
+            job = {"partitioner": "range", "split_points": jobs.sample_split_points(inputs, reducers, sample=sample, seed=seed), "reducers": reducers}
+            counts = collections.Counter(reference.partition(job, k) for k in keys)
+            shares.append(max(counts.values()) / len(keys))
+        out["sample_size"].append({"sample": sample, "median_largest_share": median(shares), "worst_largest_share": max(shares), "ideal_share": 1 / reducers})
+        print(out["sample_size"][-1], flush=True)
+    return out
